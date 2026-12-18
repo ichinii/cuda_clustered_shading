@@ -12,7 +12,7 @@ r&d project
 ### build (linux)
 ```
     # use cuda compiler, link libraries
-nvcc -lGL -lGLU -lGLEW -lglfw main.cu
+nvcc --expt-relaxed-constexpr -lGL -lGLU -lGLEW -lglfw main.cu
 ```
 options:
 ```

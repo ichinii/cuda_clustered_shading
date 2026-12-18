@@ -88,7 +88,9 @@ void display(uvec2 res, std::function<glm::vec4*(uvec3, View)> update) {
     assert(glfwInit() == GLFW_TRUE);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-    glfwWindowHint(GLFW_RESIZABLE, GL_FALSE);
+    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_FALSE);
+    glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_FALSE);
     auto window = glfwCreateWindow(res.x, res.y, "Clustered Shading Debug", nullptr, nullptr);
     glfwSetInputMode(window, GLFW_STICKY_KEYS, GLFW_TRUE);
     glfwMakeContextCurrent(window);
@@ -96,7 +98,24 @@ void display(uvec2 res, std::function<glm::vec4*(uvec3, View)> update) {
 
     glfwSwapInterval(1);
     glClearColor(.2, .1, 0, 1);
-    glViewport(0, 0, res.x, res.y);
+    // lock the window to a fixed square size (tiling window managers honor min == max)
+    glfwSetWindowSizeLimits(window, res.x, res.y, res.x, res.y);
+    glfwSetWindowAspectRatio(window, 1, 1);
+    // keep the image square even if the compositor resizes the window anyway:
+    // letterbox the viewport into the framebuffer
+    auto set_viewport = [] (GLFWwindow *w) {
+        int fw, fh;
+        glfwGetFramebufferSize(w, &fw, &fh);
+        int s = std::min(fw, fh);
+        glViewport((fw - s) / 2, (fh - s) / 2, s, s);
+    };
+    set_viewport(window);
+    glfwSetFramebufferSizeCallback(window, [] (GLFWwindow *w, int, int) {
+        int fw, fh;
+        glfwGetFramebufferSize(w, &fw, &fh);
+        int s = std::min(fw, fh);
+        glViewport((fw - s) / 2, (fh - s) / 2, s, s);
+    });
 
     // std::this_thread::sleep_for(1s);
     auto display_program = createProgram({
@@ -156,6 +175,8 @@ void display(uvec2 res, std::function<glm::vec4*(uvec3, View)> update) {
         glfwPollEvents();
         dvec2 mouse;
         glfwGetCursorPos(window, &mouse.x, &mouse.y);
+        int ww, wh;
+        glfwGetWindowSize(window, &ww, &wh);
         tile_coord.x += (key_states[GLFW_KEY_D] % 8 == 1) - (key_states[GLFW_KEY_A] % 8 == 1);
         tile_coord.y += (key_states[GLFW_KEY_W] % 8 == 1) - (key_states[GLFW_KEY_S] % 8 == 1);
         tile_coord.z += (key_states[GLFW_KEY_Q] % 8 == 1) - (key_states[GLFW_KEY_E] % 8 == 1);
@@ -176,7 +197,7 @@ void display(uvec2 res, std::function<glm::vec4*(uvec3, View)> update) {
         if ((key_states[GLFW_KEY_4] % 8 == 1))
             visible_flags ^= View::VisibleFlag::lights;
         View view {
-            .origin = (vec2(mouse.x, mouse.y) / vec2(res) * 2.0f - 1.0f) * vec2(-1, 1) * pi<float>(),
+            .origin = (vec2(mouse.x, mouse.y) / vec2(ww, wh) * 2.0f - 1.0f) * vec2(-1, 1) * pi<float>(),
             .look_at = look_at,
             .zoom = mouse_scroll_y,
             .lights_offset = lights_offset,
